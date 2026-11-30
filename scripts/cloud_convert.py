@@ -141,9 +141,10 @@ def download_file(url: str, output_path: str, session: requests.Session = None, 
     print(f"[*] Downloading file from: {url}")
     downloader = session or requests.Session()
     headers = {
-        'User-Agent': GOFILE_USER_AGENT,
-        'Referer': 'https://gofile.io/'
+        'User-Agent': GOFILE_USER_AGENT
     }
+    if session or account_token:
+        headers['Referer'] = 'https://gofile.io/'
     if account_token:
         headers['Cookie'] = f"accountToken={account_token}"
     
@@ -178,18 +179,17 @@ def transcode_for_bravia(input_path: str, output_path: str, mode: str = "video")
     print(f"[*] Starting FFmpeg conversion for Sony Bravia (mode={mode})...")
     
     if mode == "video":
-        # Target: 720p HD MP4 (H.264 Main 3.1, yuv420p, max 30fps, AAC Stereo 192k 44.1kHz, +faststart)
+        # Target: 720p HD MP4 (H.264 Main 3.1, yuv420p, native cinema fps, AAC Stereo 192k 44.1kHz, +faststart)
         cmd = [
             "ffmpeg", "-y",
             "-threads", "0",
             "-i", input_path,
             "-vf", "scale='min(1280,iw)':-2:flags=lanczos",
-            "-r", "30",
             "-c:v", "libx264",
             "-profile:v", "main",
             "-level", "3.1",
             "-pix_fmt", "yuv420p",
-            "-preset", "veryfast",
+            "-preset", "faster",
             "-crf", "22",
             "-c:a", "aac",
             "-b:a", "192k",
