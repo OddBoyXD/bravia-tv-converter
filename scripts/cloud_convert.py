@@ -6,7 +6,7 @@ Handles:
 2. Direct HTTP/HTTPS media streams
 3. FFmpeg hardware-constrained transcoding for Sony Bravia TV:
    - Video: H.264 Main Profile Level 3.1, max 1280x720, 30fps, strictly yuv420p
-   - Audio: AAC-LC Stereo 192k 44.1kHz or MP3 Stereo 320k 44.1kHz
+   - Audio: AAC-LC Stereo 192k 44.1kHz or MP3 Stereo 192k 44.1kHz (Anti-Flicker Buffer Invariant)
    - Container: MP4 with +faststart (moov atom at beginning)
 4. Uploads to GitHub Release / Cloud storage and outputs 1-click direct download URL
 """
@@ -199,14 +199,14 @@ def transcode_for_bravia(input_path: str, output_path: str, mode: str = "video")
             output_path
         ]
     else:
-        # Audio Mode: MP3 320kbps Stereo 44.1kHz
+        # Audio Mode: MP3 192kbps Stereo 44.1kHz (Anti-Flicker Buffer Invariant for Sony BRAVIA KLV-24P413D)
         cmd = [
             "ffmpeg", "-y",
             "-threads", "0",
             "-i", input_path,
             "-vn",
             "-c:a", "libmp3lame",
-            "-b:a", "320k",
+            "-b:a", "192k",
             "-ac", "2",
             "-ar", "44100",
             output_path
