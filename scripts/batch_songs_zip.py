@@ -52,11 +52,11 @@ SONGS = [
     {"title": "Dracula (JENNIE Remix)", "artist": "Tame Impala & JENNIE", "vid": "9GfpUQOAwjI"},
     {"title": "Tere Bina", "artist": "A.R. Rahman", "vid": "1g-w7_nrYis"},
     {"title": "Sitaare", "artist": "Arijit Singh", "vid": "y04q4YuZzwY"},
-    {"title": "Ordinary", "artist": "Alex Warren", "vid": "vjD_L2QikmQ"},
+    {"title": "Ordinary", "artist": "Alex Warren", "vid": "vjD_L2QikmQ", "sid": "T0nmzX0m"},
     {"title": "Husn", "artist": "Anuv Jain", "vid": "ZMnpowM0Kz4"},
     {"title": "Udi Udi", "artist": "Aneesh & Sarkar", "vid": "RcoxoIk-eMQ"},
-    {"title": "Die With A Smile", "artist": "Lady Gaga & Bruno Mars", "vid": "_Ht7ApEJ--s"},
-    {"title": "Tere Liye", "artist": "Atif Aslam & Shreya Ghoshal", "vid": "3qyqrMzLZGk"},
+    {"title": "Die With A Smile", "artist": "Lady Gaga & Bruno Mars", "vid": "_Ht7ApEJ--s", "sid": "VaNhRJHr"},
+    {"title": "Tere Liye", "artist": "Atif Aslam & Shreya Ghoshal", "vid": "3qyqrMzLZGk", "sc_q": "Tere Liye Atif Aslam Shreya Ghoshal Prince"},
     {"title": "Safar (Slowed + Reverb)", "artist": "Bayaan & Sherazam", "vid": "q20UBg3kj04"},
     {"title": "Perfect", "artist": "Ed Sheeran", "vid": "rrENEmTNSd4"},
     {"title": "Aaj Se Teri", "artist": "Arijit Singh", "vid": "eqTkGUU-yhI"},
@@ -121,7 +121,23 @@ def encode_bravia_mp3(input_path: str, output_mp3: str) -> bool:
     res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return res.returncode == 0 and os.path.exists(output_mp3) and os.path.getsize(output_mp3) > 100000
 
-def try_jiosaavn(title: str, artist: str, raw_out: str) -> bool:
+def try_jiosaavn_by_id(sid: str, raw_out: str) -> bool:
+    try:
+        det_url = f"https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_format=json&pids={sid}"
+        det = json.loads(urllib.request.urlopen(urllib.request.Request(det_url, headers={"User-Agent": "Mozilla/5.0"}), timeout=10).read().decode("utf-8"))
+        enc_url = det.get(sid, {}).get("encrypted_media_url")
+        if not enc_url:
+            return False
+        cipher = des(b"38346591", ECB, b"\0\0\0\0\0\0\0\0", pad=None, padmode=PAD_PKCS5)
+        direct = cipher.decrypt(base64.b64decode(enc_url.strip()), padmode=PAD_PKCS5).decode("utf-8").replace("_96.mp4", "_320.mp4")
+        urllib.request.urlretrieve(direct, raw_out)
+        return os.path.exists(raw_out) and os.path.getsize(raw_out) > 100000
+    except Exception:
+        return False
+
+def try_jiosaavn(title: str, artist: str, raw_out: str, sid: str = None) -> bool:
+    if sid and try_jiosaavn_by_id(sid, raw_out):
+        return True
     for q in [f"{title} {artist}", title]:
         try:
             url = f"https://www.jiosaavn.com/api.php?__call=autocomplete.get&query={urllib.parse.quote(q)}&_format=json&_marker=0&cc=in"
@@ -152,16 +168,17 @@ def try_jiosaavn(title: str, artist: str, raw_out: str) -> bool:
             pass
     return False
 
-def try_soundcloud(title: str, artist: str, raw_out: str) -> bool:
+def try_soundcloud(title: str, artist: str, raw_out: str, custom_q: str = None) -> bool:
     base = raw_out + ".sc"
     reject_rx = r"(?i)(karaoke|instrumental|8-bit|16-bit|cover|tribute|remix|lofi|slowed|reverb|sped up|nightcore|teaser|preview)"
     if "remix" in title.lower() or "slowed" in title.lower():
         reject_rx = r"(?i)(karaoke|8-bit|16-bit|tribute|teaser)"
+    q = custom_q or f"{title} {artist}"
     cmd = [
         "yt-dlp", "-f", "ba/b", "--match-filter", "duration > 60 & duration < 600",
         "--reject-title", reject_rx, "--max-downloads", "1",
         "-o", base + ".%(ext)s", "--no-playlist", "--no-warnings",
-        f"scsearch3:{title} {artist}"
+        f"scsearch5:{q}"
     ]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
     for fn in os.listdir(os.path.dirname(raw_out)):
@@ -194,9 +211,9 @@ def process_song(idx: int, song: dict, out_dir: str):
     raw_out = os.path.join(out_dir, f"_raw_{idx}.tmp")
 
     src = None
-    if try_jiosaavn(title, artist, raw_out):
+    if try_jiosaavn(title, artist, raw_out, song.get("sid")):
         src = "JioSaavn 320k"
-    elif try_soundcloud(title, artist, raw_out):
+    elif try_soundcloud(title, artist, raw_out, song.get("sc_q")):
         src = "SoundCloud"
     elif try_youtube_id(vid, raw_out):
         src = "YouTube Channel"
