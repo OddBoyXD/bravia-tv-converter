@@ -1,0 +1,42 @@
+name: 🎬 Bravia Batch Lyrical Videos MP4 ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack-videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Start YouTube PO-Token Provider
+        run: |
+          docker run --name bgutil-provider -d -p 4416:4416 --init brainicism/bgutil-ytdlp-pot-provider:latest
+          sleep 3
+      - name: Install FFmpeg & yt-dlp + PO-Token Plugin
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install --upgrade --force-reinstall "https://github.com/yt-dlp/yt-dlp/archive/master.tar.gz"
+          pip install bgutil-ytdlp-pot-provider
+      - name: Download & Transcode 53 Lyrical Videos (720p H.264 Main 3.1 + AAC 192k)
+        id: pack
+        run: python3 scripts/batch_videos_zip.py
+      - name: Publish Release ZIP
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="videos-zip-$(date +'%Y%m%d-%H%M%S')"
+          ZIP="${{ steps.pack.outputs.zip_file }}"
+          COUNT="${{ steps.pack.outputs.video_count }}"
+          SIZE="${{ steps.pack.outputs.zip_size_mb }}"
+          gh release create "$TAG" "$ZIP" \
+            --title "Sony Bravia 53 Lyrical Videos MP4 Pack (720p)" \
+            --notes "Transcoded strictly for Sony Bravia KLV-24P413D USB Playback ($COUNT/53 videos, 720p H.264 Main 3.1 yuv420p, AAC 192k 44.1kHz Stereo, +faststart, $SIZE MB)."
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
