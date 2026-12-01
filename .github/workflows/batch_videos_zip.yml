@@ -15,6 +15,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
       - name: Start YouTube PO-Token Provider
         run: |
           docker run --name bgutil-provider -d -p 4416:4416 --init brainicism/bgutil-ytdlp-pot-provider:latest
@@ -25,6 +28,14 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
           pip install --upgrade --force-reinstall "https://github.com/yt-dlp/yt-dlp/archive/master.tar.gz"
           pip install bgutil-ytdlp-pot-provider
+      - name: Load YouTube Cookies
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then
+            echo "$YT_COOKIES" > cookies.txt
+            chmod 600 cookies.txt
+          fi
       - name: Download & Transcode 53 Lyrical Videos (720p H.264 Main 3.1 + AAC 192k)
         id: pack
         run: python3 scripts/batch_videos_zip.py

@@ -80,8 +80,10 @@ def download_yt_video(vid: str, raw_path: str) -> bool:
         "-o", base + ".%(ext)s",
         "--no-playlist",
         "--no-warnings",
-        url
     ]
+    if os.path.exists("cookies.txt") and os.path.getsize("cookies.txt") > 10:
+        cmd.extend(["--cookies", "cookies.txt"])
+    cmd.append(url)
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
     for fn in os.listdir(os.path.dirname(raw_path)):
         full = os.path.join(os.path.dirname(raw_path), fn)
