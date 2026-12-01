@@ -1,0 +1,37 @@
+name: 🎵 Bravia Batch Songs ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack-songs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install FFmpeg & Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install pyDes
+          pip install --upgrade --force-reinstall "https://github.com/yt-dlp/yt-dlp/archive/master.tar.gz"
+      - name: Download & Encode 53 Songs (192k CBR MP3 44.1kHz)
+        id: pack
+        run: python3 scripts/batch_songs_zip.py
+      - name: Publish Release ZIP
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="songs-zip-$(date +'%Y%m%d-%H%M%S')"
+          ZIP="${{ steps.pack.outputs.zip_file }}"
+          COUNT="${{ steps.pack.outputs.song_count }}"
+          SIZE="${{ steps.pack.outputs.zip_size_mb }}"
+          gh release create "$TAG" "$ZIP" \
+            --title "Sony Bravia 53 Songs Pack (192kbps CBR MP3)" \
+            --notes "Converted strictly for Sony Bravia KLV-24P413D USB Playback ($COUNT/53 songs, 192 kbps CBR MP3, 44.1 kHz Stereo, zero-flicker, $SIZE MB)."
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG"
